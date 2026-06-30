@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft 2D Adventure</title>
+
+  <!-- Tailwind CSS para estilização moderna e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonte Pixelada do Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons para interface amigável -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --panel: rgba(0, 0, 0, 0.55);
+      --pixel-border-dark: #000;
+      --pixel-border-light: #8b8b8b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Press Start 2P', monospace;
+      image-rendering: pixelated;
+      user-select: none;
+      background:
+        radial-gradient(circle at center, rgba(74, 222, 128, 0.08), transparent 35%),
+        linear-gradient(180deg, #111827 0%, #1a1a1a 100%);
+      touch-action: manipulation;
+    }
+
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Estilos customizados para botões Minecraft */
+    .btn-minecraft {
+      background-color: #4a4a4a;
+      border: 4px solid var(--pixel-border-dark);
+      border-top-color: var(--pixel-border-light);
+      border-left-color: var(--pixel-border-light);
+      box-shadow: inset -4px -4px 0px #212121;
+      text-shadow: 2px 2px 0px #000;
+      transition: transform 0.08s ease, filter 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .btn-minecraft:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .btn-minecraft:active,
+    .btn-minecraft.pressed {
+      box-shadow: inset 4px 4px 0px #212121;
+      border-top-color: #212121;
+      border-left-color: #212121;
+      transform: translateY(2px);
+    }
+
+    .text-shadow {
+      text-shadow: 2px 2px 0px #000;
+    }
+
+    .scanline::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      mix-blend-mode: screen;
+    }
+
+    .pixel-panel {
+      background: var(--panel);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.25);
+    }
+
+    /* Ocultar scrollbar */
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+
+<body class="flex flex-col items-center justify-center min-h-screen p-2 overflow-hidden text-white">
+  <!-- Container Principal do Jogo -->
+  <div id="game-container" class="relative w-full max-w-4xl aspect-[16/9] bg-black border-4 border-[#3c3c3c] rounded-lg overflow-hidden flex flex-col shadow-2xl scanline">
+
+    <!-- Tela de Início / Menu Principal -->
+    <div id="start-screen" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-cover bg-center" style="background-image: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.65)), url('https://images.unsplash.com/photo-1607988795691-3d0147b43231?q=80&w=1000&auto=format&fit=crop');">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.08),transparent_55%)]"></div>
+
+      <h1 class="relative text-3xl md:text-5xl text-center text-yellow-400 font-bold mb-2 tracking-wider text-shadow transform -rotate-2">MINECRAFT</h1>
+      <h2 class="relative text-lg md:text-xl text-center text-green-400 font-bold mb-8 tracking-wider text-shadow">2D ADVENTURE</h2>
+
+      <div class="relative flex flex-col gap-4 w-64">
+        <button onclick="startGame()" class="btn-minecraft py-3 px-6 text-sm text-white hover:text-yellow-300">
+          JOGAR
+        </button>
+        <button onclick="showInstructions()" class="btn-minecraft py-3 px-6 text-sm text-white hover:text-yellow-300">
+          INSTRUÇÕES
+        </button>
+        <button onclick="toggleAudio()" id="btn-audio-menu" class="btn-minecraft py-3 px-6 text-xs text-white flex items-center justify-center gap-2">
+          <i data-lucide="volume-2" class="w-4 h-4"></i> SOM: LIGADO
+        </button>
+      </div>
+
+      <div class="absolute bottom-4 text-[10px] text-gray-400">Desenvolvido em JS Puro &bull; 5 Fases &bull; 2026</div>
+    </div>
+
+    <!-- Tela de Instruções -->
+    <div id="instructions-screen" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-zinc-900 bg-opacity-95 p-6">
+      <h2 class="text-xl text-yellow-400 mb-6 text-shadow">COMO JOGAR</h2>
+
+      <div class="max-w-md text-left text-xs leading-relaxed space-y-4 mb-8 text-gray-300">
+        <p><strong class="text-white">Movimentação:</strong> Use as setas <strong class="text-green-400">ESQUERDA / DIREITA</strong> ou as teclas <strong class="text-green-400">A / D</strong> do teclado.</p>
+        <p><strong class="text-white">Pular:</strong> Pressione a tecla <strong class="text-green-400">ESPAÇO</strong> ou <strong class="text-green-400">SETA PARA CIMA (W)</strong>.</p>
+        <p><strong class="text-white">Objetivo:</strong> Colete os itens das 5 fases para abrir o portal de saída! Evite cair no vazio, tocar na lava ou nos monstros. Agora a vida começa com 5 corações e o jogador reaparece quando ainda tiver vida.</p>
+        <p><strong class="text-white">Dispositivos Móveis:</strong> Utilize os botões virtuais que aparecem na parte inferior da tela.</p>
+      </div>
+
+      <button onclick="hideInstructions()" class="btn-minecraft py-3 px-6 text-sm text-white">
+        VOLTAR
+      </button>
+    </div>
+
+    <!-- HUD Superior (Vida, Itens, Fase) -->
+    <div id="hud" class="absolute top-0 left-0 right-0 z-20 flex justify-between items-center p-3 pointer-events-none transition-opacity duration-300 opacity-0">
+      <!-- Barra de Vida (Corações) -->
+      <div class="flex items-center gap-1 pixel-panel p-2 rounded">
+        <span class="text-[10px] text-gray-300 mr-1 hidden sm:inline">VIDA:</span>
+        <div id="hearts-container" class="flex gap-1">
+          <!-- Gerado dinamicamente -->
+        </div>
+      </div>
+
+      <!-- Informações da Fase Atual -->
+      <div class="text-center pixel-panel p-2 rounded">
+        <div id="level-title" class="text-xs text-yellow-400 text-shadow">FASE 1</div>
+        <div id="level-subtitle" class="text-[9px] text-gray-300 mt-1">Mundo Superior</div>
+      </div>
+
+      <!-- Inventário / Progresso de Itens Coletados -->
+      <div class="flex items-center gap-2 pixel-panel p-2 rounded">
+        <span id="hud-item-icon" class="text-lg">🪵</span>
+        <span id="hud-item-count" class="text-xs text-green-400">0 / 3</span>
+      </div>
+    </div>
+
+    <!-- Canvas do Jogo -->
+    <canvas id="gameCanvas" class="w-full h-full flex-grow block bg-[#1e293b]"></canvas>
+
+    <!-- Controles Móveis Virtuais -->
+    <div id="mobile-controls" class="absolute bottom-4 left-0 right-0 z-20 px-6 flex justify-between items-center pointer-events-none md:hidden transition-opacity duration-300 opacity-0">
+      <!-- Direcionais -->
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="btn-left" class="btn-minecraft w-14 h-14 flex items-center justify-center text-lg text-white font-bold select-none active:bg-zinc-700">
+          ◀
+        </button>
+        <button id="btn-right" class="btn-minecraft w-14 h-14 flex items-center justify-center text-lg text-white font-bold select-none active:bg-zinc-700">
+          ▶
+        </button>
+      </div>
+
+      <!-- Botão de Pulo -->
+      <div class="pointer-events-auto">
+        <button id="btn-jump" class="btn-minecraft w-16 h-16 rounded-full flex items-center justify-center text-sm text-white font-bold select-none active:bg-zinc-700">
+          PULAR
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal de GameOver / Derrota -->
+    <div id="gameover-modal" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-red-950/90 p-6">
+      <h2 class="text-2xl text-red-500 mb-2 text-shadow animate-pulse">VOCÊ MORREU!</h2>
+      <p id="gameover-reason" class="text-[10px] text-gray-400 mb-8 text-center max-w-sm">Steve caiu de um lugar alto.</p>
+      <div class="flex flex-col sm:flex-row gap-4 w-64 sm:w-auto">
+        <button onclick="restartLevel()" class="btn-minecraft py-3 px-6 text-xs text-white">
+          TENTAR NOVAMENTE
+        </button>
+        <button onclick="returnToMenu()" class="btn-minecraft py-3 px-6 text-xs text-white">
+          MENU PRINCIPAL
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal de Vitória de Fase -->
+    <div id="levelclear-modal" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-emerald-950/90 p-6">
+      <h2 class="text-2xl text-emerald-400 mb-2 text-shadow">FASE CONCLUÍDA!</h2>
+      <p id="levelclear-msg" class="text-[10px] text-gray-300 mb-8 text-center max-w-sm">Os recursos foram coletados e o portal foi ativado.</p>
+      <button onclick="nextLevel()" id="btn-next-level" class="btn-minecraft py-3 px-8 text-sm text-white w-64">
+        AVANÇAR
+      </button>
+    </div>
+
+    <!-- Modal de Vitória Final -->
+    <div id="victory-modal" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-purple-950/95 p-6 text-center">
+      <h1 class="text-3xl text-yellow-400 mb-2 text-shadow animate-bounce">PARABÉNS!</h1>
+      <h2 class="text-sm text-purple-300 mb-6">Você venceu todas as 5 fases!</h2>
+      <p class="text-[10px] text-gray-400 mb-8 max-w-md mx-auto leading-relaxed">
+        Você atravessou o Mundo Superior, o Nether, The End, as Cavernas Profundas e a Fortaleza Final. Sua aventura 2D terminou com vitória!
+      </p>
+      <button onclick="returnToMenu()" class="btn-minecraft py-3 px-8 text-sm text-white w-64">
+        JOGAR DE NOVO
+      </button>
+    </div>
+  </div>
+
+  <!-- Botão flutuante para Mutar Áudio durante o jogo -->
+  <button onclick="toggleAudio()" id="btn-audio-floating" class="mt-4 bg-zinc-800 border-2 border-zinc-600 text-gray-300 p-2 rounded-lg text-xs hover:bg-zinc-700 transition flex items-center gap-2">
+    <i data-lucide="volume-2" class="w-4 h-4"></i>
+    <span>Áudio: Ativo</span>
+  </button>
+
+  <script>
+    // Inicialização do Lucide Icons
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+
+    // --- SISTEMA DE ÁUDIO SINTETIZADO (Web Audio API) ---
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioCtx = new AudioContextClass();
+      }
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+
+      const ctxAudio = getAudioContext();
+      if (!ctxAudio) return;
+
+      try {
+        const now = ctxAudio.currentTime;
+
+        if (type === 'win') {
+          // Fanfarra de vitória
+          const notes = [261.63, 329.63, 392.0, 523.25]; // C4, E4, G4, C5
+          notes.forEach((freq, idx) => {
+            const noteOsc = ctxAudio.createOscillator();
+            const noteGain = ctxAudio.createGain();
+            noteOsc.connect(noteGain);
+            noteGain.connect(ctxAudio.destination);
+            noteOsc.type = 'square';
+            noteOsc.frequency.setValueAtTime(freq, now + idx * 0.1);
+            noteGain.gain.setValueAtTime(0.12, now + idx * 0.1);
+            noteGain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.18);
+            noteOsc.start(now + idx * 0.1);
+            noteOsc.stop(now + idx * 0.1 + 0.18);
+          });
+          return;
+        }
+
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+
+        if (type === 'jump') {
+          // Som de Pulo Retro
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(400, now + 0.15);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'collect') {
+          // Som de Coletar Recurso
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(800, now);
+          osc.frequency.setValueAtTime(1000, now + 0.08);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'hurt') {
+          // Som de dano
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.linearRampToValueAtTime(60, now + 0.12);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'portal') {
+          // Som de portal ativado
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.35);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        } else if (type === 'gameover') {
+          // Som fúnebre / falha
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(90, now + 0.5);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        }
+      } catch (e) {
+        console.error('Erro ao reproduzir áudio:', e);
+      }
+    }
+
+    function toggleAudio() {
+      soundEnabled = !soundEnabled;
+      getAudioContext();
+
+      const menuButton = document.getElementById('btn-audio-menu');
+      const floatingButton = document.getElementById('btn-audio-floating');
+      const statusText = soundEnabled ? 'SOM: LIGADO' : 'SOM: DESLIGADO';
+      const iconName = soundEnabled ? 'volume-2' : 'volume-x';
+
+      menuButton.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i> ${statusText}`;
+      floatingButton.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i> <span>Áudio: ${soundEnabled ? 'Ativo' : 'Mudo'}</span>`;
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // --- ENGENHARIA DO JOGO ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Configuração de Resolução Interna Estável (proporção 16:9)
+    const BASE_WIDTH = 960;
+    const BASE_HEIGHT = 540;
+    canvas.width = BASE_WIDTH;
+    canvas.height = BASE_HEIGHT;
+
+    // Variáveis globais de controle de estado
+    let gameRunning = false;
+    let currentLevel = 1;
+    let lives = 5;
+    const maxLives = 5;
+    let respawnPoint = { x: 80, y: 150 };
+    let itemsCollected = 0;
+    let cameraX = 0;
+    let mapWidth = 2200;
+    let animationFrameId = null;
+    let lastFrameTime = 0;
+
+    // Input do Jogador
+    const keys = {};
+    const touchInputs = { left: false, right: false, jump: false };
+
+    // Definição de Cores & Estilo de acordo com a Fase
+    const levelConfigs = {
+      1: {
+        title: 'FASE 1',
+        subtitle: 'Mundo Superior',
+        skyColor: '#5c94fc',
+        horizonColor: '#7dd3fc',
+        dirtColor: '#866043',
+        grassColor: '#507d2a',
+        obstacleColor: '#22c55e',
+        itemEmoji: '🪵',
+        itemName: 'Madeira',
+        itemsNeeded: 3,
+        portalColor: '#a855f7'
+      },
+      2: {
+        title: 'FASE 2',
+        subtitle: 'O Nether',
+        skyColor: '#1e0505',
+        horizonColor: '#450a0a',
+        dirtColor: '#4a0d0d',
+        grassColor: '#7a1c1c',
+        obstacleColor: '#ef4444',
+        itemEmoji: '🪙',
+        itemName: 'Ouro do Nether',
+        itemsNeeded: 4,
+        portalColor: '#3b82f6'
+      },
+      3: {
+        title: 'FASE 3',
+        subtitle: 'The End',
+        skyColor: '#05020c',
+        horizonColor: '#111827',
+        dirtColor: '#26242c',
+        grassColor: '#dfdfa9',
+        obstacleColor: '#a855f7',
+        itemEmoji: '💎',
+        itemName: 'Diamante do End',
+        itemsNeeded: 5,
+        portalColor: '#10b981'
+      },
+      4: {
+        title: 'FASE 4',
+        subtitle: 'Cavernas Profundas',
+        skyColor: '#111827',
+        horizonColor: '#020617',
+        dirtColor: '#334155',
+        grassColor: '#64748b',
+        obstacleColor: '#38bdf8',
+        itemEmoji: '🔷',
+        itemName: 'Cristal da Caverna',
+        itemsNeeded: 5,
+        portalColor: '#22d3ee'
+      },
+      5: {
+        title: 'FASE 5',
+        subtitle: 'Fortaleza Final',
+        skyColor: '#180016',
+        horizonColor: '#3b0764',
+        dirtColor: '#3f1d38',
+        grassColor: '#f59e0b',
+        obstacleColor: '#fb7185',
+        itemEmoji: '⭐',
+        itemName: 'Estrela do Herói',
+        itemsNeeded: 6,
+        portalColor: '#facc15'
+      }
+    };
+
+    // Entidades Físicas
+    let player = {
+      x: 100,
+      y: 300,
+      width: 32,
+      height: 48,
+      velX: 0,
+      velY: 0,
+      speed: 5.5,
+      jumpStrength: 13.5,
+      gravity: 0.6,
+      grounded: false,
+      invulnerable: false,
+      invulnTimer: 0,
+      direction: 1,
+      walkFrame: 0
+    };
+
+    let platforms = [];
+    let items = [];
+    let enemies = [];
+    let hazards = [];
+    let particles = [];
+    let portal = { x: 0, y: 0, width: 50, height: 80, active: false };
+
+    // --- SISTEMA DE INPUT (Teclado) ---
+    window.addEventListener('keydown', e => {
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        e.preventDefault();
+      }
+      keys[e.code] = true;
+      getAudioContext();
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+    });
+
+    window.addEventListener('blur', () => {
+      Object.keys(keys).forEach(key => keys[key] = false);
+      Object.keys(touchInputs).forEach(key => touchInputs[key] = false);
+      clearMobileButtonVisuals();
+    });
+
+    // --- CONTROLES MÓVEIS (Toque / Pointer) ---
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnJump = document.getElementById('btn-jump');
+
+    function bindHoldButton(button, inputName) {
+      const activate = (event) => {
+        event.preventDefault();
+        touchInputs[inputName] = true;
+        button.classList.add('pressed');
+        getAudioContext();
+      };
+
+      const release = (event) => {
+        if (event) event.preventDefault();
+        touchInputs[inputName] = false;
+        button.classList.remove('pressed');
+      };
+
+      button.addEventListener('pointerdown', activate);
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointerleave', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('touchstart', activate, { passive: false });
+      button.addEventListener('touchend', release, { passive: false });
+      button.addEventListener('touchcancel', release, { passive: false });
+    }
+
+    function setupMobileControls() {
+      bindHoldButton(btnLeft, 'left');
+      bindHoldButton(btnRight, 'right');
+      bindHoldButton(btnJump, 'jump');
+    }
+
+    function clearMobileButtonVisuals() {
+      [btnLeft, btnRight, btnJump].forEach(button => button.classList.remove('pressed'));
+    }
+
+    setupMobileControls();
+
+    // --- TELAS DE CONTROLE (Fluxo do Jogo) ---
+    function showInstructions() {
+      document.getElementById('instructions-screen').classList.remove('hidden');
+      document.getElementById('instructions-screen').classList.add('flex');
+    }
+
+    function hideInstructions() {
+      document.getElementById('instructions-screen').classList.add('hidden');
+      document.getElementById('instructions-screen').classList.remove('flex');
+    }
+
+    function showModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function hideModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function startGame() {
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('opacity-0');
+      document.getElementById('mobile-controls').classList.remove('opacity-0');
+
+      currentLevel = 1;
+      lives = maxLives;
+      loadLevel(currentLevel);
+      getAudioContext();
+      resumeGameLoop();
+    }
+
+    function returnToMenu() {
+      stopGameLoop();
+      hideModal('gameover-modal');
+      hideModal('levelclear-modal');
+      hideModal('victory-modal');
+      document.getElementById('hud').classList.add('opacity-0');
+      document.getElementById('mobile-controls').classList.add('opacity-0');
+      document.getElementById('start-screen').classList.remove('hidden');
+      clearMobileButtonVisuals();
+    }
+
+    function restartLevel() {
+      hideModal('gameover-modal');
+      lives = maxLives;
+      loadLevel(currentLevel);
+      resumeGameLoop();
+    }
+
+    function nextLevel() {
+      hideModal('levelclear-modal');
+      currentLevel++;
+
+      if (currentLevel > 5) {
+        showVictory();
+      } else {
+        loadLevel(currentLevel);
+        resumeGameLoop();
+      }
+    }
+
+    function triggerGameOver(reason) {
+      stopGameLoop();
+      playSound('gameover');
+      document.getElementById('gameover-reason').innerText = reason;
+      showModal('gameover-modal');
+    }
+
+    function triggerLevelClear() {
+      stopGameLoop();
+      playSound('win');
+
+      const currentCfg = levelConfigs[currentLevel];
+      document.getElementById('levelclear-msg').innerText = `Você coletou todos os recursos de ${currentCfg.subtitle} e atravessou o portal com segurança!`;
+
+      const btnNext = document.getElementById('btn-next-level');
+      btnNext.innerText = currentLevel === 5 ? 'FINALIZAR JORNADA' : 'AVANÇAR PARA FASE ' + (currentLevel + 1);
+
+      showModal('levelclear-modal');
+    }
+
+    function showVictory() {
+      stopGameLoop();
+      showModal('victory-modal');
+    }
+
+    function resumeGameLoop() {
+      stopGameLoop();
+      gameRunning = true;
+      lastFrameTime = performance.now();
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function stopGameLoop() {
+      gameRunning = false;
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+    }
+
+    // --- CARREGAMENTO DE NÍVEL & MAPAS ---
+    function loadLevel(levelNum) {
+      const config = levelConfigs[levelNum];
+
+      itemsCollected = 0;
+      cameraX = 0;
+      particles = [];
+
+      // Atualizar HUD
+      document.getElementById('level-title').innerText = config.title;
+      document.getElementById('level-subtitle').innerText = config.subtitle;
+      document.getElementById('hud-item-icon').innerText = config.itemEmoji;
+      updateHUD();
+
+      // Reset do Jogador
+      player.x = 80;
+      player.y = 150;
+      player.velX = 0;
+      player.velY = 0;
+      player.invulnerable = false;
+      player.invulnTimer = 0;
+      player.direction = 1;
+      player.walkFrame = 0;
+      respawnPoint = { x: 80, y: 150 };
+
+      // Limpeza de arrays
+      platforms = [];
+      items = [];
+      enemies = [];
+      hazards = [];
+
+      // --- GERAÇÃO DE PLATAFORMAS (DESIGN DAS FASES) ---
+      if (levelNum === 1) {
+        // Fase 1: Mundo Superior
+        mapWidth = 2150;
+
+        addPlatform(0, 460, 600);
+        addPlatform(700, 460, 500);
+        addPlatform(1300, 460, 800);
+
+        addPlatform(250, 340, 150);
+        addPlatform(480, 240, 150);
+        addPlatform(800, 340, 180);
+        addPlatform(1100, 260, 150);
+        addPlatform(1450, 340, 200);
+        addPlatform(1750, 250, 250);
+
+        addItem(320, 290, 'wood');
+        addItem(880, 290, 'wood');
+        addItem(1850, 200, 'wood');
+
+        addEnemy(400, 410, 'creeper', 1.5, 200);
+        addEnemy(1400, 410, 'creeper', 2, 250);
+
+        portal.x = 1950;
+        portal.y = 380;
+        portal.active = false;
+      } else if (levelNum === 2) {
+        // Fase 2: Nether
+        mapWidth = 1900;
+
+        addPlatform(0, 460, 300);
+        addHazard(300, 500, 300, 'lava');
+        addPlatform(420, 420, 80);
+        addPlatform(650, 360, 250);
+        addPlatform(720, 240, 120);
+        addHazard(900, 500, 400, 'lava');
+        addPlatform(1000, 380, 90);
+        addPlatform(1180, 380, 90);
+        addPlatform(1300, 460, 600);
+        addPlatform(1500, 320, 200);
+
+        addItem(460, 370, 'gold');
+        addItem(780, 190, 'gold');
+        addItem(1045, 330, 'gold');
+        addItem(1600, 270, 'gold');
+
+        addEnemy(150, 410, 'creeper', 2.8, 120);
+        addEnemy(1350, 410, 'creeper', 3, 200);
+
+        portal.x = 1750;
+        portal.y = 380;
+        portal.active = false;
+      } else if (levelNum === 3) {
+        // Fase 3: O Fim
+        mapWidth = 2300;
+
+        addPlatform(0, 460, 250);
+        addPlatform(350, 380, 120);
+        addPlatform(550, 300, 120);
+        addPlatform(750, 220, 150);
+        addPlatform(980, 320, 100);
+        addPlatform(1150, 420, 350);
+        addPlatform(1250, 280, 150);
+        addPlatform(1600, 320, 100);
+        addPlatform(1800, 250, 120);
+        addPlatform(2000, 360, 250);
+
+        addItem(410, 330, 'diamond');
+        addItem(610, 250, 'diamond');
+        addItem(820, 170, 'diamond');
+        addItem(1320, 230, 'diamond');
+        addItem(1860, 200, 'diamond');
+
+        addEnemy(1200, 370, 'enderman', 3.5, 250);
+        addEnemy(2050, 310, 'enderman', 4, 150);
+
+        portal.x = 2150;
+        portal.y = 280;
+        portal.active = false;
+      } else if (levelNum === 4) {
+        // Fase 4: Cavernas Profundas
+        // Mais plataformas quebradas, lava baixa e cristais azuis.
+        mapWidth = 2600;
+
+        addPlatform(0, 460, 280);
+        addPlatform(360, 420, 130);
+        addPlatform(560, 360, 160);
+        addPlatform(820, 440, 180);
+        addPlatform(1100, 360, 180);
+        addPlatform(1360, 280, 150);
+        addPlatform(1600, 410, 260);
+        addPlatform(1960, 330, 150);
+        addPlatform(2200, 430, 320);
+
+        addHazard(280, 500, 280, 'lava');
+        addHazard(1000, 500, 300, 'lava');
+        addHazard(1860, 500, 280, 'lava');
+
+        addItem(410, 370, 'crystal');
+        addItem(620, 310, 'crystal');
+        addItem(1420, 230, 'crystal');
+        addItem(2020, 280, 'crystal');
+        addItem(2350, 380, 'crystal');
+
+        addEnemy(850, 390, 'creeper', 2.6, 120);
+        addEnemy(1660, 346, 'enderman', 3.1, 150);
+        addEnemy(2250, 380, 'creeper', 2.9, 180);
+
+        portal.x = 2460;
+        portal.y = 350;
+        portal.active = false;
+      } else if (levelNum === 5) {
+        // Fase 5: Fortaleza Final
+        // A última fase mistura saltos longos, lava e patrulhas mais rápidas.
+        mapWidth = 3000;
+
+        addPlatform(0, 460, 260);
+        addPlatform(340, 390, 130);
+        addPlatform(560, 320, 140);
+        addPlatform(780, 430, 180);
+        addPlatform(1080, 340, 160);
+        addPlatform(1320, 250, 150);
+        addPlatform(1560, 390, 200);
+        addPlatform(1880, 300, 160);
+        addPlatform(2140, 430, 170);
+        addPlatform(2400, 350, 150);
+        addPlatform(2660, 440, 270);
+
+        addHazard(260, 500, 300, 'lava');
+        addHazard(960, 500, 300, 'lava');
+        addHazard(1760, 500, 300, 'lava');
+        addHazard(2310, 500, 280, 'lava');
+
+        addItem(390, 340, 'star');
+        addItem(620, 270, 'star');
+        addItem(1130, 290, 'star');
+        addItem(1380, 200, 'star');
+        addItem(1940, 250, 'star');
+        addItem(2440, 300, 'star');
+
+        addEnemy(820, 380, 'creeper', 3.2, 110);
+        addEnemy(1600, 326, 'enderman', 4.0, 140);
+        addEnemy(2180, 380, 'creeper', 3.4, 120);
+        addEnemy(2710, 376, 'enderman', 3.8, 170);
+
+        portal.x = 2840;
+        portal.y = 360;
+        portal.active = false;
+      }
+
+      drawGame();
+    }
+
+    // Funções auxiliares para adicionar elementos ao jogo
+    function addPlatform(x, y, width) {
+      platforms.push({ x, y, width, height: 80 });
+    }
+
+    function addItem(x, y, type) {
+      items.push({ x, y, width: 24, height: 24, type, collected: false, bobOffset: Math.random() * Math.PI * 2 });
+    }
+
+    function addEnemy(x, y, type, speed, patrolRange) {
+      enemies.push({
+        x,
+        y,
+        width: 30,
+        height: type === 'enderman' ? 64 : 40,
+        type,
+        speed,
+        patrolStartX: x,
+        patrolRange,
+        direction: 1,
+        stepFrame: 0
+      });
+    }
+
+    function addHazard(x, y, width, type) {
+      hazards.push({ x, y, width, height: 60, type });
+    }
+
+    function spawnParticle(x, y, color, amount = 8) {
+      for (let i = 0; i < amount; i++) {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 1.2) * 4,
+          size: 3 + Math.random() * 4,
+          life: 30 + Math.random() * 20,
+          color
+        });
+      }
+    }
+
+    // --- DESIGN DOS BLOCOS E TEXTURAS GERADAS VIA CÓDIGO (Canvas Drawing) ---
+    function drawPatternedRect(ctx, x, y, width, height, type) {
+      const cfg = levelConfigs[currentLevel];
+
+      ctx.fillStyle = cfg.dirtColor;
+      ctx.fillRect(x, y, width, height);
+
+      // Variação de cor em estilo pixel art
+      for (let px = 0; px < width; px += 20) {
+        for (let py = 20; py < height; py += 20) {
+          const shade = ((px + py) / 20) % 3;
+          ctx.fillStyle = shade === 0 ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.06)';
+          ctx.fillRect(x + px, y + py, 10, 10);
+        }
+      }
+
+      // Grama ou topo do bloco de acordo com o bioma
+      ctx.fillStyle = cfg.grassColor;
+      ctx.fillRect(x, y, width, 12);
+
+      ctx.fillStyle = cfg.grassColor;
+      for (let px = 0; px < width; px += 16) {
+        ctx.fillRect(x + px, y + 12, 8, 6);
+      }
+
+      // Linha de brilho na borda superior
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x, y, width, 2);
+    }
+
+    // --- LOOP PRINCIPAL DO JOGO (GAME LOOP) ---
+    function gameLoop(timestamp) {
+      if (!gameRunning) return;
+
+      const delta = Math.min(2, (timestamp - lastFrameTime) / 16.67 || 1);
+      lastFrameTime = timestamp;
+
+      updatePhysics(delta);
+      updateParticles(delta);
+      drawGame();
+
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // --- SISTEMA FÍSICO (MOVIMENTO, COLISÃO, GRAVIDADE) ---
+    function updatePhysics(delta = 1) {
+      // Aplicar Gravidade
+      player.velY += player.gravity * delta;
+
+      // Movimentação Esquerda / Direita
+      const moveRight = keys['ArrowRight'] || keys['KeyD'] || touchInputs.right;
+      const moveLeft = keys['ArrowLeft'] || keys['KeyA'] || touchInputs.left;
+
+      if (moveRight && !moveLeft) {
+        player.velX = player.speed;
+        player.direction = 1;
+        player.walkFrame += delta;
+      } else if (moveLeft && !moveRight) {
+        player.velX = -player.speed;
+        player.direction = -1;
+        player.walkFrame += delta;
+      } else {
+        player.velX *= 0.72;
+        if (Math.abs(player.velX) < 0.08) player.velX = 0;
+      }
+
+      // Pulo
+      if ((keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchInputs.jump) && player.grounded) {
+        player.velY = -player.jumpStrength;
+        player.grounded = false;
+        playSound('jump');
+      }
+
+      // Atualização de Posição horizontal com colisão separada
+      player.x += player.velX * delta;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > mapWidth) player.x = mapWidth - player.width;
+      resolvePlatformCollisions('x');
+
+      // Atualização de Posição vertical
+      player.y += player.velY * delta;
+      player.grounded = false;
+      resolvePlatformCollisions('y');
+
+      // Atualização de Invulnerabilidade
+      if (player.invulnerable) {
+        player.invulnTimer -= delta;
+        if (player.invulnTimer <= 0) {
+          player.invulnerable = false;
+        }
+      }
+
+      // Colisão com itens
+      for (let item of items) {
+        if (!item.collected && checkCollision(player, item)) {
+          item.collected = true;
+          itemsCollected++;
+          playSound('collect');
+          spawnParticle(item.x + 12, item.y + 12, '#facc15', 12);
+          updateHUD();
+
+          const config = levelConfigs[currentLevel];
+          if (itemsCollected >= config.itemsNeeded && !portal.active) {
+            portal.active = true;
+            playSound('portal');
+            spawnParticle(portal.x + portal.width / 2, portal.y + portal.height / 2, config.portalColor, 24);
+          }
+        }
+      }
+
+      // Queda no vazio
+      if (player.y > BASE_HEIGHT + 80) {
+        takeDamage(1, 'Steve caiu no vazio!', true);
+      }
+
+      // Lava e outros perigos
+      for (let haz of hazards) {
+        if (checkCollision(player, haz)) {
+          takeDamage(1, 'Steve tentou nadar na lava!', true);
+        }
+      }
+
+      // IA dos inimigos e colisão
+      for (let enemy of enemies) {
+        enemy.x += enemy.speed * enemy.direction * delta;
+        enemy.stepFrame += delta;
+
+        if (Math.abs(enemy.x - enemy.patrolStartX) > enemy.patrolRange) {
+          enemy.direction *= -1;
+          enemy.x = enemy.patrolStartX + enemy.patrolRange * Math.sign(enemy.x - enemy.patrolStartX);
+        }
+
+        if (enemy.type === 'enderman' && Math.random() < 0.006 * delta) {
+          spawnParticle(enemy.x + 15, enemy.y + 20, '#a855f7', 3);
+        }
+
+        if (checkCollision(player, enemy)) {
+          const reason = enemy.type === 'creeper'
+            ? 'Tssss... Um Creeper explodiu!'
+            : 'Steve encarou um Enderman nos olhos!';
+          takeDamage(1, reason);
+        }
+      }
+
+      // Portal
+      if (portal.active && checkCollision(player, portal)) {
+        triggerLevelClear();
+      }
+
+      // Câmera de rolagem com limite do mapa
+      const targetCameraX = Math.max(0, Math.min(player.x - BASE_WIDTH / 2, mapWidth - BASE_WIDTH));
+      cameraX += (targetCameraX - cameraX) * 0.12;
+    }
+
+    function resolvePlatformCollisions(axis) {
+      for (let plat of platforms) {
+        if (!checkCollision(player, plat)) continue;
+
+        if (axis === 'y') {
+          if (player.velY > 0) {
+            player.y = plat.y - player.height;
+            player.velY = 0;
+            player.grounded = true;
+          } else if (player.velY < 0) {
+            player.y = plat.y + plat.height;
+            player.velY = 0;
+          }
+        }
+
+        if (axis === 'x') {
+          if (player.velX > 0) {
+            player.x = plat.x - player.width;
+          } else if (player.velX < 0) {
+            player.x = plat.x + plat.width;
+          }
+          player.velX = 0;
+        }
+      }
+    }
+
+    function updateParticles(delta = 1) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * delta;
+        p.y += p.vy * delta;
+        p.vy += 0.08 * delta;
+        p.life -= delta;
+
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // Gerenciador de Dano
+    function takeDamage(amount, reason, shouldRespawn = false) {
+      if (player.invulnerable) return;
+
+      const damage = Math.max(1, Math.min(maxLives, amount));
+      lives = Math.max(0, lives - damage);
+      playSound('hurt');
+      spawnParticle(player.x + player.width / 2, player.y + player.height / 2, '#ef4444', 12);
+      updateHUD();
+
+      if (lives <= 0) {
+        lives = 0;
+        updateHUD();
+        triggerGameOver(reason);
+        return;
+      }
+
+      // Vida ajustada:
+      // - O jogador começa com 5 corações.
+      // - Lava e queda tiram 1 coração e reposicionam Steve.
+      // - Inimigos tiram 1 coração e dão empurrão.
+      // - A invulnerabilidade evita perder vários corações de uma vez.
+      player.invulnerable = true;
+      player.invulnTimer = 90;
+
+      if (shouldRespawn) {
+        respawnPlayer();
+      } else {
+        player.velY = -5;
+        player.velX = -player.direction * 4;
+      }
+    }
+
+    function respawnPlayer() {
+      player.x = respawnPoint.x;
+      player.y = respawnPoint.y;
+      player.velX = 0;
+      player.velY = 0;
+      player.grounded = false;
+      cameraX = 0;
+      spawnParticle(player.x + player.width / 2, player.y + player.height / 2, '#ffffff', 18);
+    }
+
+    // Função de verificação de colisão simples AABB
+    function checkCollision(rect1, rect2) {
+      return rect1.x < rect2.x + rect2.width &&
+             rect1.x + rect1.width > rect2.x &&
+             rect1.y < rect2.y + rect2.height &&
+             rect1.y + rect1.height > rect2.y;
+    }
+
+    // --- RENDERIZADOR GRÁFICO (Canvas Draw) ---
+    function drawGame() {
+      const config = levelConfigs[currentLevel];
+      const now = Date.now();
+
+      // Céu com leve gradiente
+      const skyGradient = ctx.createLinearGradient(0, 0, 0, BASE_HEIGHT);
+      skyGradient.addColorStop(0, config.skyColor);
+      skyGradient.addColorStop(1, config.horizonColor || config.skyColor);
+      ctx.fillStyle = skyGradient;
+      ctx.fillRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+      drawBackground(config, now);
+
+      ctx.save();
+      ctx.translate(-Math.floor(cameraX), 0);
+
+      drawHazards(now);
+      drawPlatforms();
+      drawPortal(config, now);
+      drawItems(config, now);
+      drawEnemies(now);
+      drawParticles();
+      drawPlayer(now);
+
+      ctx.restore();
+    }
+
+    function drawBackground(config, now) {
+      if (currentLevel === 1) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        drawCloud(100 - cameraX * 0.1, 80, 1);
+        drawCloud(400 - cameraX * 0.1, 120, 1.35);
+        drawCloud(800 - cameraX * 0.1, 90, 1.15);
+        drawCloud(1200 - cameraX * 0.1, 70, 1);
+      }
+
+      if (currentLevel === 2) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+        for (let i = 0; i < 14; i++) {
+          const px = (Math.sin(now * 0.001 + i) * 150) + 250 + (i * 90) - cameraX * 0.25;
+          const py = (Math.cos(now * 0.001 + i) * 100) + 200;
+          ctx.fillRect(px, py, 6, 6);
+        }
+
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+        ctx.fillRect(0, BASE_HEIGHT - 26, BASE_WIDTH, 26);
+      }
+
+      if (currentLevel === 3) {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+        for (let i = 0; i < 28; i++) {
+          let px = (i * 113 - cameraX * 0.05) % BASE_WIDTH;
+          if (px < 0) px += BASE_WIDTH;
+          const py = (i * 37 + 50) % 300;
+          const size = i % 3 === 0 ? 5 : 3;
+          ctx.fillRect(px, py, size, size);
+        }
+      }
+
+      if (currentLevel === 4) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        for (let i = 0; i < 18; i++) {
+          const px = (i * 170 - cameraX * 0.18) % BASE_WIDTH;
+          const py = 80 + ((i * 53) % 260);
+          ctx.fillRect(px, py, 10, 26);
+          ctx.fillRect(px + 3, py - 8, 4, 8);
+        }
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(0, BASE_HEIGHT - 46, BASE_WIDTH, 46);
+      }
+
+      if (currentLevel === 5) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
+        for (let i = 0; i < 24; i++) {
+          const px = (i * 151 - cameraX * 0.12) % BASE_WIDTH;
+          const py = 60 + ((i * 41) % 260);
+          ctx.fillRect(px, py, 6, 6);
+          ctx.fillRect(px - 2, py + 2, 10, 2);
+        }
+
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.28)';
+        ctx.fillRect(0, BASE_HEIGHT - 34, BASE_WIDTH, 34);
+      }
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.fillRect(x, y, 120 * scale, 30 * scale);
+      ctx.fillRect(x + 40 * scale, y - 10 * scale, 100 * scale, 40 * scale);
+      ctx.fillRect(x + 80 * scale, y + 8 * scale, 70 * scale, 24 * scale);
+    }
+
+    function drawHazards(now) {
+      for (let haz of hazards) {
+        if (haz.type === 'lava') {
+          const timeOsc = Math.sin(now * 0.005) * 4;
+          ctx.fillStyle = '#ea580c';
+          ctx.fillRect(haz.x, haz.y, haz.width, haz.height);
+          ctx.fillStyle = '#f97316';
+          ctx.fillRect(haz.x, haz.y + 8 + timeOsc, haz.width, haz.height - 8);
+          ctx.fillStyle = '#ef4444';
+
+          for (let bx = 15; bx < haz.width; bx += 40) {
+            const by = haz.y + 15 + (Math.sin(now * 0.002 + bx) * 10);
+            ctx.fillRect(haz.x + bx, by, 8, 8);
+          }
+
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.fillRect(haz.x, haz.y + 4, haz.width, 3);
+        }
+      }
+    }
+
+    function drawPlatforms() {
+      for (let plat of platforms) {
+        drawPatternedRect(ctx, plat.x, plat.y, plat.width, plat.height, 'dirt');
+      }
+    }
+
+    function drawPortal(config, now) {
+      // Estrutura do portal
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(portal.x - 10, portal.y - 10, portal.width + 20, portal.height + 20);
+      ctx.fillStyle = '#050816';
+      ctx.fillRect(portal.x - 4, portal.y - 4, portal.width + 8, portal.height + 8);
+
+      if (portal.active) {
+        const portalGrad = ctx.createLinearGradient(portal.x, portal.y, portal.x, portal.y + portal.height);
+        portalGrad.addColorStop(0, config.portalColor);
+        portalGrad.addColorStop(0.5, '#4c1d95');
+        portalGrad.addColorStop(1, '#120024');
+        ctx.fillStyle = portalGrad;
+        ctx.fillRect(portal.x, portal.y, portal.width, portal.height);
+
+        ctx.fillStyle = '#f472b6';
+        const partOffset = (now / 10) % portal.height;
+        ctx.fillRect(portal.x + 10, portal.y + partOffset, 6, 6);
+        ctx.fillRect(portal.x + 30, portal.y + (portal.height - partOffset), 6, 6);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(portal.x + 5, portal.y + 5, portal.width - 10, portal.height - 10);
+      } else {
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(portal.x, portal.y, portal.width, portal.height);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.font = "8px 'Press Start 2P'";
+        ctx.fillText('BLOQUEADO', portal.x - 20, portal.y - 18);
+      }
+    }
+
+    function drawItems(config, now) {
+      for (let item of items) {
+        if (!item.collected) {
+          const floatOffset = Math.sin(now * 0.007 + item.bobOffset) * 6;
+          ctx.font = '20px serif';
+          ctx.fillText(config.itemEmoji, item.x, item.y + 18 + floatOffset);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(item.x + 4, item.y + 28 + floatOffset, 15, 2);
+        }
+      }
+    }
+
+    function drawEnemies(now) {
+      for (let enemy of enemies) {
+        if (enemy.type === 'creeper') {
+          const legOffset = Math.sin(enemy.stepFrame * 0.25) * 2;
+
+          // Creeper Verde Clássico
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+
+          // Variação pixelada
+          ctx.fillStyle = 'rgba(0,0,0,0.15)';
+          ctx.fillRect(enemy.x + 2, enemy.y + 2, 8, 8);
+          ctx.fillRect(enemy.x + 18, enemy.y + 22, 8, 8);
+
+          // Pés
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(enemy.x, enemy.y + 30 + legOffset, 10, 10);
+          ctx.fillRect(enemy.x + 20, enemy.y + 30 - legOffset, 10, 10);
+
+          // Rosto
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(enemy.x + 6, enemy.y + 8, 6, 6);
+          ctx.fillRect(enemy.x + 18, enemy.y + 8, 6, 6);
+          ctx.fillRect(enemy.x + 11, enemy.y + 14, 8, 12);
+        } else if (enemy.type === 'enderman') {
+          // Enderman
+          ctx.fillStyle = '#0a0a0c';
+          ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(enemy.x + 5, enemy.y + 28, 6, 36);
+          ctx.fillRect(enemy.x + 19, enemy.y + 28, 6, 36);
+
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(enemy.x + 4, enemy.y + 10, 6, 3);
+          ctx.fillRect(enemy.x + 18, enemy.y + 10, 6, 3);
+
+          ctx.fillStyle = '#a855f7';
+          const pulseY = (now / 8) % enemy.height;
+          ctx.fillRect(enemy.x + (Math.sin(now * 0.01) * 10 + 10), enemy.y + pulseY, 4, 4);
+        }
+      }
+    }
+
+    function drawParticles() {
+      for (let p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / 50);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function drawPlayer(now) {
+      if (player.invulnerable && Math.floor(now / 100) % 2 !== 0) return;
+
+      const walkSwing = player.grounded ? Math.sin(player.walkFrame * 0.35) * 2 : 0;
+
+      ctx.save();
+
+      if (player.direction === -1) {
+        ctx.translate(player.x + player.width, player.y);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(player.x, player.y);
+      }
+
+      // Cabeça (Steve)
+      ctx.fillStyle = '#e2b694';
+      ctx.fillRect(6, 0, 20, 16);
+
+      // Cabelo
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(6, 0, 20, 5);
+      ctx.fillRect(6, 4, 5, 6);
+      ctx.fillRect(21, 4, 5, 6);
+
+      // Olhos
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(18, 7, 6, 3);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(18, 7, 3, 3);
+
+      // Torso
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(4, 16, 24, 18);
+
+      // Braço
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(0, 16 + walkSwing, 4, 8);
+      ctx.fillStyle = '#e2b694';
+      ctx.fillRect(0, 24 + walkSwing, 4, 8);
+
+      // Calças / pernas
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(6, 34, 9, 14 + Math.max(0, walkSwing));
+      ctx.fillRect(17, 34, 9, 14 + Math.max(0, -walkSwing));
+
+      // Sapatos
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(6, 46 + Math.max(0, walkSwing), 9, 2);
+      ctx.fillRect(17, 46 + Math.max(0, -walkSwing), 9, 2);
+
+      ctx.restore();
+    }
+
+    // --- SISTEMA DE HUD (Atualizar Vida e Contadores) ---
+    function updateHUD() {
+      const heartsContainer = document.getElementById('hearts-container');
+      heartsContainer.innerHTML = '';
+
+      const fullHearts = Math.max(0, Math.floor(lives));
+      for (let i = 0; i < maxLives; i++) {
+        const heartSpan = document.createElement('span');
+        heartSpan.className = 'text-sm select-none';
+        heartSpan.innerText = i < fullHearts ? '❤️' : '🖤';
+        heartsContainer.appendChild(heartSpan);
+      }
+
+      const config = levelConfigs[currentLevel];
+      document.getElementById('hud-item-count').innerText = `${itemsCollected} / ${config.itemsNeeded}`;
+    }
+
+    // Desenho inicial parado atrás do menu
+    loadLevel(1);
+  </script>
+</body>
+</html>
